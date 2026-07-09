@@ -1,0 +1,89 @@
+import { NextAuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import GoogleProvider from "next-auth/providers/google";
+import bcrypt from "bcryptjs";
+import { connectToDatabase } from "./mongodb";
+import User from "@/models/User";
+
+export const authOptions: NextAuthOptions = {
+  providers: [
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    }),
+    CredentialsProvider({
+      name: "credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null;
+
+        // Admin shortcut via env vars
+        const adminEmail = process.env.ADMIN_EMAIL;
+        const adminPassword = process.env.ADMIN_PASSWORD;
+        if (adminEmail && adminPassword && credentials.email === adminEmail && credentials.password === adminPassword) {
+          return { id: "admin", name: "Admin", email: adminEmail, role: "admin", tier: "premium" };
+        }
+
+        await connectToDatabase();
+        const user = await User.findOne({ email: credentials.email.toLowerCase() }).select("+password");
+        if (!user || !user.password) return null;
+
+        const valid = await bcrypt.compare(credentials.password, user.password);
+        if (!valid) return null;
+
+        return {
+          id: user._id.toString(),
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          tier: user.tier,
+          role: user.role ?? "user",
+        };
+      },
+    }),
+  ],
+  callbacks: {
+    async signIn({ user, account }) {
+      if (account?.provider === "google") {
+        await connectToDatabase();
+        const existing = await User.findOne({ email: user.email! });
+        if (!existing) {
+          const now = new Date();
+          const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+          await User.create({
+            name: user.name ?? "User",
+            email: user.email!,
+            image: user.image ?? undefined,
+            tokenBudget: { totalAllocated: 250_000, totalUsed: 0, periodStart: now, periodEnd },
+          });
+        }
+      }
+      return true;
+    },
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = (user as any).id;
+        token.tier = (user as any).tier ?? "free";
+        token.role = (user as any).role ?? "user";
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        (session.user as any).id = token.id as string;
+        (session.user as any).tier = token.tier as string;
+        (session.user as any).role = token.role as string;
+      }
+      return session;
+    },
+  },
+  pages: {
+    signIn: "/sign-in",
+    error: "/sign-in",
+  },
+  session: { strategy: "jwt" },
+  secret: process.env.NEXTAUTH_SECRET,
+};

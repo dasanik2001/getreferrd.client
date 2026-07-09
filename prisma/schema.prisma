@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("MONGODB_URI")
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String   @unique
+  password  String?
+  image     String?
+  tier      String   @default("free")
+  role      String   @default("user")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tokenBudget       TokenBudget?
+  generatedResumes  GeneratedResume[]
+  tokenTransactions TokenTransaction[]
+  activityEvents    ActivityEvent[]
+  feedback          Feedback[]
+
+  @@map("users")
+}
+
+model TokenBudget {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @unique @db.ObjectId
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalAllocated Int      @default(50000)
+  totalUsed      Int      @default(0)
+  periodStart    DateTime
+  periodEnd      DateTime
+  updatedAt      DateTime @updatedAt
+
+  @@map("token_budgets")
+}
+
+model GeneratedResume {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @db.ObjectId
+  user            User     @relation(fields: [userId], references: [id])
+  jdUrl           String?
+  jdExtracted     Json?
+  resumeData      Json?
+  matchScore      Int?
+  keywordsMatched String[]
+  keywordsMissing String[]
+  suggestions     String[]
+  status          String   @default("draft")
+  tokensUsed      Int?
+  createdAt       DateTime @default(now())
+
+  feedback Feedback[]
+
+  @@map("generated_resumes")
+}
+
+model TokenTransaction {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  user           User     @relation(fields: [userId], references: [id])
+  tokensUsed     Int
+  generationType String
+  jdUrl          String?
+  resumeId       String?  @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  @@map("token_transactions")
+}
+
+model ActivityEvent {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @db.ObjectId
+  user            User     @relation(fields: [userId], references: [id])
+  eventType       String
+  eventProperties Json?
+  sessionId       String?
+  createdAt       DateTime @default(now())
+
+  @@map("activity_events")
+}
+
+model Feedback {
+  id           String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String           @db.ObjectId
+  user         User             @relation(fields: [userId], references: [id])
+  feedbackType String
+  resumeId     String?          @db.ObjectId
+  resume       GeneratedResume? @relation(fields: [resumeId], references: [id])
+  rating       Int?
+  comment      String?
+  gotCallback  Boolean?
+  createdAt    DateTime         @default(now())
+
+  @@map("feedback")
+}
