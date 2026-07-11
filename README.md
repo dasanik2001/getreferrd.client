@@ -1,75 +1,39 @@
 # GetReferrd — AI Resume Tailor for the Indian Job Market
 
-**GetReferrd** helps you get interviews faster by tailoring your resume to any job description in under 2 minutes. Paste a JD, pick your mode, and download a clean ATS-ready PDF — or use your own AI key for unlimited tailoring at zero cost.
+**GetReferrd** helps you get interviews faster by tailoring your resume to any job description in under 2 minutes. Paste a JD, let AI analyse it against your profile, then use the chat to apply any change — or edit directly.
 
 🌐 **Live app:** [getreferrd.netlify.app](https://getreferrd.netlify.app)
 
 ---
 
-## Screenshots
-
-### Dashboard
-![Dashboard](docs/screenshots/dashboard.png)
-
-### Tailor Your Resume — Input
-![Tailor Input](docs/screenshots/tailor-input.png)
-
-### Choose Tailoring Mode
-![Mode Selection](docs/screenshots/tailor-mode.png)
-
-### Manual Mode — AI Keyword Insights + Live Resume Editor
-![Manual Mode](docs/screenshots/tailor-manual.png)
-
-### AI Rewrite — Chat & Live Preview
-![AI Rewrite](docs/screenshots/tailor-result.png)
-
-### My Resumes
-![My Resumes](docs/screenshots/resumes.png)
-
-### Profile Builder
-![Profile](docs/screenshots/profile.png)
-
-### Settings — BYOK & Flexy
-![Settings](docs/screenshots/settings.png)
-
----
-
 ## Features
 
-### Two Ways to Tailor
-Choose how involved you want AI to be — or switch between modes anytime.
-
-| | Manual Mode | AI Rewrite |
-|---|---|---|
-| **How it works** | AI extracts JD keywords & insights; you edit your resume | AI reads your profile, picks relevant experience, rewrites bullets |
-| **AI involvement** | Analysis only | Full rewrite + chat refinement |
-| **Token cost** | Free (no tokens used) | ~6,000 weighted tokens |
-| **Best for** | When you want full control | When you want a fast first draft |
-
-### Manual Tailoring
-- JD is analysed automatically — keywords, required skills, nice-to-haves, and responsibilities
-- Keyword checklist with progress bar — tick off keywords as you add them to your resume
-- Your current profile is loaded into a live editable resume
-- Zero AI tokens consumed
-
-### AI Rewrite
-- AI reads your full profile and selects the most relevant experience entries for the role
-- Rewrites bullet points to match JD language and requirements
-- Returns a match score, matched/missing keywords, and actionable suggestions
-- Chat with the AI to refine any part after the initial rewrite
-- Resume is fully editable inline before downloading
+### Analyse & Chat-Edit Tailoring
+- Paste a job URL and the full JD text
+- AI (Claude Haiku) extracts title, company, keywords, required skills, and responsibilities
+- Your current profile is loaded into a live resume editor — no rewrite unless you ask
+- Match score, matched/missing keywords shown upfront
+- **Chat with AI** to apply any specific change — only what you ask gets updated
+- Quick-edit suggestion chips for one-click common improvements
+- All changes auto-saved back to the resume record
 
 ### Smart Profile System
 - Structured profile with 8 sections: Personal Info, Work Experience, Education, Skills, Projects, Certifications, Job Preferences, and Professional Summary
 - Profile completion score — higher completion = better tailoring quality
 - Import from existing resume (PDF / DOCX) with AI-powered parsing
-- Portfolio URL, LinkedIn, GitHub all linked
+
+### Live Resume Editor
+- Click any text to edit inline
+- Add or remove bullet points in any experience or project entry
+- Add Achievements and Publications sections
+- AI-rewritten bullets highlighted in green
+- Download as clean ATS-safe PDF (single page, print-isolated)
 
 ### Resume Management
 - All tailored resumes saved with ATS match score and keyword tags
 - Status tracking: Draft → Applied → Interview → Rejected → Offer
-- Download as clean ATS-safe PDF at any time
-- Edit and refine previously tailored resumes with the split chat+preview view
+- Delete resumes you no longer need
+- Reopen any saved resume to continue editing with AI chat
 
 ### Token Budget & BYOK
 - **Free tier:** 70,000 weighted tokens one-time (~11 AI rewrites)
@@ -95,8 +59,8 @@ Choose how involved you want AI to be — or switch between modes anytime.
 | Framework | Next.js 16 (App Router) |
 | Auth | NextAuth v4 — Google OAuth + credentials |
 | Database | MongoDB via Mongoose |
-| AI — tailoring | Anthropic Claude Sonnet / OpenAI GPT-4o-mini |
-| AI — parsing | Claude Haiku |
+| AI — tailoring & chat | Anthropic Claude Sonnet |
+| AI — JD parsing & analysis | Claude Haiku |
 | PDF parsing | unpdf |
 | DOCX parsing | mammoth |
 | Styling | Tailwind CSS |
@@ -159,13 +123,15 @@ Open [http://localhost:3000](http://localhost:3000).
 ```
 1. Paste a job URL + full JD text
         ↓
-2. AI extracts: title, company, keywords, required skills, responsibilities
+2. AI (Haiku) extracts: title, company, keywords, required skills
         ↓
-3. Choose your mode:
-   ├── Manual: keyword checklist appears, you edit your resume yourself (free)
-   └── AI Rewrite: AI reads your profile → rewrites bullets → chat to refine
+3. Your profile is loaded as-is into the live resume editor
+   + Match score, missing keywords, and suggestions shown
         ↓
-4. Edit inline, download ATS-safe PDF
+4. Chat with AI to apply specific changes (only what you ask)
+   OR edit bullets/sections directly inline
+        ↓
+5. All edits auto-saved → download ATS-safe single-page PDF
 ```
 
 ---
@@ -174,12 +140,10 @@ Open [http://localhost:3000](http://localhost:3000).
 
 | Plan | Cost | What you get |
 |---|---|---|
-| Free | ₹0 | ~11 AI rewrites (one-time 70k token budget) + unlimited manual tailoring |
+| Free | ₹0 | ~11 AI rewrites (one-time 70k token budget) |
 | Pro top-up | ₹299/month | +500,000 tokens (~83 AI rewrites/month) |
 | BYOK | ₹0 | Unlimited — your Anthropic or OpenAI key, your cost |
 | Flexy | ~₹5/tailor | Pay-per-use via phone verification, no subscription |
-
-Manual tailoring (keyword insights without AI rewrite) is **always free**.
 
 ---
 

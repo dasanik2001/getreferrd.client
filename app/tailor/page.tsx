@@ -4,62 +4,27 @@ import { useState, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { TokenBar } from "@/components/TokenBar";
 import { ResumeChatBuilder } from "@/components/ResumeChatBuilder";
-import { ResumeEditor } from "@/components/ResumeEditor";
 import type { ResumeData } from "@/components/ResumeEditor";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { toast } from "sonner";
-import {
-  Link2, Loader2, ChevronRight, Zap, RefreshCw, CheckCircle,
-  PenLine, Sparkles, Square, CheckSquare, UserCircle, ArrowLeft,
-} from "lucide-react";
+import { Link2, Loader2, ChevronRight, Zap, RefreshCw, CheckCircle } from "lucide-react";
 
-type Step = "input" | "preview" | "generating" | "mode" | "manual" | "result";
+type Step = "input" | "preview" | "generating" | "result";
 
-const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const STEPPER = ["Paste JD", "Preview JD", "Generate", "Edit & Download"];
+const STEP_IDX: Record<Step, number> = { input: 0, preview: 1, generating: 2, result: 3 };
 
-function profileToResumeData(profile: any, userEmail?: string | null): ResumeData {
-  function period(sy?: number, sm?: number, ey?: number, em?: number, cur?: boolean) {
-    const s = sy ? `${sm ? MONTHS[sm - 1] + " " : ""}${sy}` : "";
-    const e = cur ? "Present" : ey ? `${em ? MONTHS[em - 1] + " " : ""}${ey}` : "";
-    return [s, e].filter(Boolean).join(" – ");
+function cleanUrl(raw: string): string {
+  try {
+    const u = new URL(raw.trim());
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return raw.trim();
   }
-  return {
-    name: profile.name || "",
-    contact: {
-      phone: profile.phone || "",
-      email: userEmail || "",
-      linkedin: profile.linkedinUrl || "",
-      github: profile.githubUrl || "",
-    },
-    experience: (profile.experiences || []).map((ex: any) => ({
-      company: ex.companyName || "",
-      role: ex.jobTitle || "",
-      location: ex.location || "",
-      period: period(ex.startYear, ex.startMonth, ex.endYear, ex.endMonth, ex.isCurrent),
-      bullets: [...(ex.responsibilities || []), ...(ex.achievements || [])],
-    })),
-    education: (profile.education || []).map((ed: any) => ({
-      institution: ed.institution || "",
-      degree: [ed.degree, ed.fieldOfStudy].filter(Boolean).join(", "),
-      period: [ed.startYear, ed.endYear].filter(Boolean).join(" – "),
-      grade: ed.grade || (ed.percentage ? `${ed.percentage}%` : ""),
-    })),
-    projects: (profile.projects || []).map((p: any) => ({
-      title: p.title || "",
-      githubUrl: p.githubUrl || "",
-      liveUrl: p.projectUrl || "",
-      bullets: p.description ? p.description.split("\n").filter((l: string) => l.trim()) : [],
-    })),
-    skills: profile.skills?.length ? { "Technical Skills": profile.skills.join(", ") } : {},
-    achievements: [],
-  };
 }
-
-const STEPPER = ["Paste JD", "Preview JD", "Choose Mode", "Edit & Download"];
-const STEP_IDX: Record<Step, number> = {
-  input: 0, preview: 1, generating: 2, mode: 2, manual: 3, result: 3,
-};
 
 export default function TailorPage() {
   const { data: session } = useSession();
@@ -78,21 +43,7 @@ export default function TailorPage() {
   const [loadingMsg, setLoadingMsg] = useState("");
   const [budgetExhausted, setBudgetExhausted] = useState(false);
 
-  // Manual mode state
-  const [checkedKeywords, setCheckedKeywords] = useState<Record<string, boolean>>({});
-
   const canPreview = url.trim() !== "" && manualJd.trim() !== "";
-
-  function cleanUrl(raw: string): string {
-    try {
-      const u = new URL(raw.trim());
-      u.search = "";
-      u.hash = "";
-      return u.toString();
-    } catch {
-      return raw.trim();
-    }
-  }
 
   async function handleScrape() {
     if (!canPreview) return;
@@ -116,87 +67,52 @@ export default function TailorPage() {
     }
   }
 
-  async function handleEnterMode() {
-    setStep("mode");
-  }
-
-  async function handleManualMode() {
-    setStep("generating");
-    setLoadingMsg("Loading your profile...");
-    try {
-      const res = await fetch("/api/profile");
-      const data = await res.json();
-      if (!res.ok || !data.profile) {
-        toast.error("Profile not found. Please complete your profile first.", {
-          action: { label: "Go to Profile", onClick: () => window.location.href = "/profile" },
-        });
-        setStep("mode");
-        return;
-      }
-      const rd = profileToResumeData(data.profile, session?.user?.email);
-      setResumeData(rd);
-      // Initialise keyword checklist — unchecked
-      const init: Record<string, boolean> = {};
-      (jdData?.keywords ?? []).forEach((k: string) => { init[k] = false; });
-      setCheckedKeywords(init);
-      setStep("manual");
-    } catch (err: any) {
-      toast.error("Could not load profile. Please try again.");
-      setStep("mode");
-    }
-  }
-
-  async function handleGenerate() {
+  async function handleAnalyze() {
     if (!jdData) return;
     setStep("generating");
     setLoadingMsg("Reading your profile...");
     try {
       setLoadingMsg("Matching your profile to JD keywords...");
-      const res = await fetch("/api/resume/tailor", {
+      const res = await fetch("/api/resume/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jd_data: jdData, jd_url: url }),
       });
       const data = await res.json();
-      if (res.status === 402 && data.upgrade) {
-        setBudgetExhausted(true);
-        setStep("input");
-        return;
-      }
-      if (!res.ok) throw new Error(data.error ?? "Tailoring failed");
+      if (res.status === 402 && data.upgrade) { setBudgetExhausted(true); setStep("input"); return; }
+      if (!res.ok) throw new Error(data.error ?? "Analysis failed");
       setResult({
         matchScore: data.match_score,
         keywordsMatched: data.keywords_matched,
         keywordsMissing: data.keywords_missing,
         suggestions: data.suggestions,
+        resumeId: data.resume_id,
       });
       setResumeData(data.resume_data);
       setStep("result");
     } catch (err: any) {
-      toast.error(err.message ?? "Tailoring failed. Please try again.");
-      setStep("mode");
+      toast.error(err.message ?? "Could not analyse resume. Please try again.");
+      setStep("preview");
     }
   }
 
   function handleReset() {
     setUrl(""); setManualJd(""); setJdData(null); setResult(null);
-    setResumeData(null); setBudgetExhausted(false); setCheckedKeywords({});
-    setStep("input");
+    setResumeData(null); setBudgetExhausted(false); setStep("input");
   }
 
   const stepIdx = STEP_IDX[step];
-  const isFullWidth = step === "result" || step === "manual";
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar authenticated />
-      <div className={`flex-1 w-full px-4 sm:px-6 py-8 ${!isFullWidth ? "max-w-6xl mx-auto" : ""}`}>
+      <div className={`flex-1 w-full px-4 sm:px-6 py-8 ${step !== "result" ? "max-w-6xl mx-auto" : ""}`}>
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900">Tailor Your Resume</h1>
-          <p className="text-slate-500 mt-1">Paste a job description — get AI insights or a full rewrite. Then edit and download.</p>
+          <p className="text-slate-500 mt-1">Paste a job description — AI analyses the JD and loads your resume. Ask the chat to apply any change.</p>
         </div>
 
-        {/* Progress stepper */}
+        {/* Stepper */}
         <div className="flex items-center gap-1.5 mb-8 flex-wrap">
           {STEPPER.map((label, i) => {
             const done = i < stepIdx;
@@ -234,7 +150,6 @@ export default function TailorPage() {
           </div>
         )}
 
-        {/* ── FULL-WIDTH: AI Rewrite result ── */}
         {step === "result" && result && resumeData ? (
           <ResumeChatBuilder
             initialResumeData={resumeData}
@@ -243,137 +158,16 @@ export default function TailorPage() {
             keywordsMissing={result.keywordsMissing}
             suggestions={result.suggestions}
             jdData={jdData}
+            resumeId={result.resumeId}
             onReset={handleReset}
           />
-        ) : step === "manual" && resumeData ? (
-          /* ── FULL-WIDTH: Manual mode — keyword panel + live editor ── */
-          <div className="flex gap-4 h-[calc(100vh-220px)] min-h-[600px]">
-            {/* LEFT: AI Insights panel */}
-            <div className="w-[360px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center">
-                    <Sparkles size={14} className="text-violet-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">AI Insights</p>
-                    <p className="text-[11px] text-slate-400">Use these to edit your resume</p>
-                  </div>
-                </div>
-                <button onClick={() => setStep("mode")} className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors">
-                  <ArrowLeft size={11} /> Back
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-                {/* Job context */}
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Targeting</p>
-                  <p className="text-sm font-semibold text-slate-800">{jdData?.job_title}</p>
-                  <p className="text-xs text-slate-500">{[jdData?.company, jdData?.location].filter(Boolean).join(" · ")}</p>
-                </div>
-
-                {/* Keywords checklist */}
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Keywords to add</p>
-                  <p className="text-xs text-slate-400 mb-2.5">Tick off each keyword as you add it to your resume</p>
-                  <div className="space-y-1.5">
-                    {(jdData?.keywords ?? []).map((kw: string) => (
-                      <button
-                        key={kw}
-                        onClick={() => setCheckedKeywords(prev => ({ ...prev, [kw]: !prev[kw] }))}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border text-sm font-medium transition-colors text-left ${
-                          checkedKeywords[kw]
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-700 line-through opacity-60"
-                            : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-blue-50 hover:border-blue-200"
-                        }`}
-                      >
-                        {checkedKeywords[kw]
-                          ? <CheckSquare size={14} className="text-emerald-500 shrink-0" />
-                          : <Square size={14} className="text-slate-400 shrink-0" />}
-                        {kw}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Required skills */}
-                {jdData?.required_skills?.length > 0 && (
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Required skills</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {jdData.required_skills.map((s: string) => (
-                        <span key={s} className="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-100 font-medium">{s}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Preferred skills */}
-                {jdData?.preferred_skills?.length > 0 && (
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Nice to have</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {jdData.preferred_skills.map((s: string) => (
-                        <span key={s} className="text-xs px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-100 font-medium">{s}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Key responsibilities */}
-                {jdData?.responsibilities?.length > 0 && (
-                  <div>
-                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Key responsibilities</p>
-                    <ul className="space-y-2">
-                      {jdData.responsibilities.map((r: string) => (
-                        <li key={r} className="text-xs text-slate-600 flex items-start gap-2">
-                          <span className="text-blue-400 mt-0.5 shrink-0">→</span> {r}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-
-              {/* Progress footer */}
-              <div className="px-4 py-3 border-t border-slate-100 bg-slate-50">
-                <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-                  <span>Keywords added</span>
-                  <span className="font-semibold text-slate-700">
-                    {Object.values(checkedKeywords).filter(Boolean).length} / {Object.keys(checkedKeywords).length}
-                  </span>
-                </div>
-                <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 rounded-full transition-all"
-                    style={{
-                      width: Object.keys(checkedKeywords).length
-                        ? `${(Object.values(checkedKeywords).filter(Boolean).length / Object.keys(checkedKeywords).length) * 100}%`
-                        : "0%"
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT: Editable resume */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden bg-white border border-slate-200 rounded-2xl p-4">
-              <ResumeEditor
-                data={resumeData}
-                jdKeywords={jdData?.keywords}
-                hideSuggestionsPanel
-              />
-            </div>
-          </div>
         ) : (
-          /* ── 3-COLUMN GRID: Input / Preview / Mode / Generating ── */
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
 
-              {/* Step: Input */}
+              {/* Input */}
               {step === "input" && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-6 animate-in">
+                <div className="bg-white border border-slate-200 rounded-2xl p-6">
                   <h2 className="font-semibold text-slate-900 mb-1 flex items-center gap-2">
                     <Link2 size={16} className="text-blue-500" /> Add job details
                   </h2>
@@ -386,7 +180,7 @@ export default function TailorPage() {
                       <input
                         type="url"
                         value={url}
-                        onChange={(e) => setUrl(e.target.value)}
+                        onChange={e => setUrl(e.target.value)}
                         placeholder="https://jobs.google.com/... or any job listing URL"
                         className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
                       />
@@ -397,7 +191,7 @@ export default function TailorPage() {
                       </label>
                       <textarea
                         value={manualJd}
-                        onChange={(e) => setManualJd(e.target.value)}
+                        onChange={e => setManualJd(e.target.value)}
                         rows={9}
                         placeholder="Paste the full job description here — role, responsibilities, requirements, skills..."
                         className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all resize-none"
@@ -414,9 +208,9 @@ export default function TailorPage() {
                 </div>
               )}
 
-              {/* Step: Preview JD */}
+              {/* Preview JD */}
               {step === "preview" && jdData && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-6 animate-in">
+                <div className="bg-white border border-slate-200 rounded-2xl p-6">
                   <div className="flex items-start justify-between mb-5">
                     <div>
                       <h2 className="font-bold text-slate-900 text-lg">{jdData.job_title}</h2>
@@ -447,81 +241,25 @@ export default function TailorPage() {
                     </div>
                   </div>
                   <div className="mt-6 flex gap-3">
-                    <button onClick={handleEnterMode} className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
-                      <Zap size={15} /> Choose Tailoring Mode
+                    <button onClick={handleAnalyze} className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                      <Zap size={15} /> Tailor My Resume
                     </button>
                     <button onClick={handleReset} className="px-4 py-3 rounded-xl text-sm font-medium text-slate-600 border border-slate-200 hover:bg-slate-50">Cancel</button>
                   </div>
+                  <p className="text-xs text-slate-400 text-center mt-2">Loads your profile resume · AI suggests changes · you decide what to apply</p>
                 </div>
               )}
 
-              {/* Step: Mode Selection */}
-              {step === "mode" && jdData && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-6 animate-in">
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
-                      <h2 className="font-bold text-slate-900 text-lg">How do you want to tailor?</h2>
-                      <p className="text-sm text-slate-500 mt-0.5">Choose your approach — you're always in control.</p>
-                    </div>
-                    <button onClick={() => setStep("preview")} className="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-1">
-                      <ArrowLeft size={12} /> Back
-                    </button>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 gap-4 mt-6">
-                    {/* Manual card */}
-                    <button
-                      onClick={handleManualMode}
-                      className="group text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-violet-400 hover:bg-violet-50 transition-all"
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-violet-100 group-hover:bg-violet-200 flex items-center justify-center mb-3 transition-colors">
-                        <PenLine size={20} className="text-violet-600" />
-                      </div>
-                      <h3 className="font-semibold text-slate-800 text-base mb-1">Manual Tailoring</h3>
-                      <p className="text-xs text-slate-500 leading-relaxed mb-3">
-                        AI extracts keywords, skills & responsibilities from the JD. You decide what to add and edit your resume yourself.
-                      </p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] bg-emerald-100 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">Free</span>
-                        <span className="text-[11px] text-slate-400">· No tokens used</span>
-                      </div>
-                    </button>
-
-                    {/* AI Rewrite card */}
-                    <button
-                      onClick={handleGenerate}
-                      className="group text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-blue-400 hover:bg-blue-50 transition-all"
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-blue-100 group-hover:bg-blue-200 flex items-center justify-center mb-3 transition-colors">
-                        <Sparkles size={20} className="text-blue-600" />
-                      </div>
-                      <h3 className="font-semibold text-slate-800 text-base mb-1">AI Rewrite</h3>
-                      <p className="text-xs text-slate-500 leading-relaxed mb-3">
-                        AI reads your profile, picks the most relevant experience, rewrites your bullets to match the JD — then you refine with chat.
-                      </p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">~6k tokens</span>
-                        <span className="text-[11px] text-slate-400">· Uses your budget</span>
-                      </div>
-                    </button>
-                  </div>
-
-                  <p className="text-center text-xs text-slate-400 mt-5 flex items-center justify-center gap-1.5">
-                    <UserCircle size={12} /> AI Rewrite reads your profile data to pick the most relevant experiences
-                  </p>
-                </div>
-              )}
-
-              {/* Step: Generating */}
+              {/* Generating */}
               {step === "generating" && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center animate-in">
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
                   <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center mx-auto mb-4">
                     <Loader2 size={24} className="text-blue-600 animate-spin" />
                   </div>
-                  <h3 className="font-semibold text-slate-900 mb-1">Working on your resume</h3>
+                  <h3 className="font-semibold text-slate-900 mb-1">Working on it</h3>
                   <p className="text-sm text-slate-400">{loadingMsg}</p>
                   <div className="mt-4 flex items-center justify-center gap-2">
-                    {["Extracting keywords", "Rewriting bullets", "ATS scoring"].map((s) => (
+                    {["Reading profile", "Matching keywords", "Generating suggestions"].map(s => (
                       <span key={s} className="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-500">{s}</span>
                     ))}
                   </div>
@@ -539,16 +277,16 @@ export default function TailorPage() {
               />
               <div className="bg-white border border-slate-200 rounded-xl p-4">
                 <h3 className="text-sm font-semibold text-slate-800 mb-3 flex items-center gap-1.5">
-                  <CheckCircle size={14} className="text-emerald-500" /> Two ways to tailor
+                  <CheckCircle size={14} className="text-emerald-500" /> How it works
                 </h3>
                 <ul className="space-y-2.5">
                   {[
-                    "Manual: AI extracts keywords, you edit",
-                    "AI Rewrite: auto-tailored from your profile",
-                    "Both modes produce an editable resume",
-                    "Download as ATS-safe PDF when done",
-                    "Switch modes anytime — start over in one click",
-                  ].map((t) => (
+                    "JD keywords extracted and prioritised",
+                    "Your current resume loaded from profile",
+                    "AI shows what to improve — you decide what to apply",
+                    "Click any suggestion or ask the chat directly",
+                    "Download as a clean, ATS-safe PDF",
+                  ].map(t => (
                     <li key={t} className="text-xs text-slate-500 flex items-start gap-2">
                       <span className="text-blue-400 mt-0.5 shrink-0">→</span> {t}
                     </li>

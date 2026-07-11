@@ -145,6 +145,7 @@ export default function ResumeDetailPage() {
           keywordsMissing={resume.keywordsMissing ?? []}
           suggestions={resume.suggestions ?? []}
           jdData={jd}
+          resumeId={id}
           onReset={() => router.push("/tailor")}
         />
       </div>

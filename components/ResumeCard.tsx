@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Download, ExternalLink, Calendar } from "lucide-react";
+import { Download, ExternalLink, Calendar, Trash2, X } from "lucide-react";
 import { formatDate, getScoreColor } from "@/lib/utils";
 
 interface ResumeCardProps {
@@ -13,6 +14,7 @@ interface ResumeCardProps {
   status: string;
   createdAt: string;
   compact?: boolean;
+  onDelete?: (id: string) => void;
 }
 
 const statusStyles: Record<string, string> = {
@@ -23,9 +25,24 @@ const statusStyles: Record<string, string> = {
   offer: "bg-purple-50 text-purple-700",
 };
 
-export function ResumeCard({ id, jdExtracted, matchScore, keywordsMatched, keywordsMissing, status, createdAt, compact }: ResumeCardProps) {
+export function ResumeCard({ id, jdExtracted, matchScore, keywordsMatched, keywordsMissing, status, createdAt, compact, onDelete }: ResumeCardProps) {
   const title = jdExtracted?.job_title || "Untitled Resume";
   const company = jdExtracted?.company;
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/resumes/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      onDelete?.(id);
+    } catch {
+      setConfirming(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-blue-200 hover:shadow-sm transition-all">
@@ -85,6 +102,33 @@ export function ResumeCard({ id, jdExtracted, matchScore, keywordsMatched, keywo
               <Download size={12} />
               Download PDF
             </a>
+            <div className="ml-auto flex items-center gap-1.5">
+              {confirming ? (
+                <>
+                  <button
+                    onClick={handleDelete}
+                    disabled={deleting}
+                    className="text-xs font-semibold text-white bg-red-500 hover:bg-red-600 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    {deleting ? "Deleting…" : "Confirm delete"}
+                  </button>
+                  <button
+                    onClick={() => setConfirming(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                  >
+                    <X size={13} />
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => setConfirming(true)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  title="Delete resume"
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

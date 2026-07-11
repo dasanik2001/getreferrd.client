@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ResumeEditor } from "./ResumeEditor";
 import type { ResumeData } from "./ResumeEditor";
-import { Send, Loader2, Bot, User, Sparkles, RefreshCw } from "lucide-react";
+import { Send, Loader2, Bot, User, Sparkles, RefreshCw, Cloud, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 interface Message {
   role: "assistant" | "user";
@@ -17,6 +17,7 @@ interface Props {
   keywordsMissing: string[];
   suggestions: string[];
   jdData?: any;
+  resumeId?: string;
   onReset: () => void;
 }
 
@@ -27,15 +28,22 @@ export function ResumeChatBuilder({
   keywordsMissing,
   suggestions,
   jdData,
+  resumeId,
   onReset,
 }: Props) {
   const [resumeData, setResumeData] = useState<ResumeData>(initialResumeData);
-  const [messages, setMessages] = useState<Message[]>(() => [
-    {
+  const [chatOpen, setChatOpen] = useState(true);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstMount = useRef(true);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    const missingList = keywordsMissing.slice(0, 4).map(k => `• ${k}`).join("\n");
+    const suggList = suggestions.map((s, i) => `${i + 1}. ${s}`).join("\n");
+    return [{
       role: "assistant",
-      content: `Your resume is ready! Match score: **${matchScore}%**\n\nHere's what I suggest to push it higher:\n${suggestions.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nType any change you'd like — or ask me to apply one of the suggestions above.`,
-    },
-  ]);
+      content: `I've analysed the JD against your profile — **${matchScore}% match**.\n\n${missingList ? `Keywords to add:\n${missingList}\n\n` : ""}Suggestions:\n${suggList}\n\nYour resume is loaded on the right as-is. Click a suggestion or tell me what to change — I'll only update what you ask for.`,
+    }];
+  });
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +53,28 @@ export function ResumeChatBuilder({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Debounced auto-save: persist resumeData to DB on every change
+  useEffect(() => {
+    if (isFirstMount.current) { isFirstMount.current = false; return; }
+    if (!resumeId) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    setSaveState("saving");
+    saveTimerRef.current = setTimeout(async () => {
+      try {
+        await fetch(`/api/resumes/${resumeId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resumeData }),
+        });
+        setSaveState("saved");
+        setTimeout(() => setSaveState("idle"), 2000);
+      } catch {
+        setSaveState("idle");
+      }
+    }, 800);
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
+  }, [resumeData, resumeId]);
 
   async function sendMessage(text?: string) {
     const msg = (text ?? input).trim();
@@ -99,9 +129,9 @@ export function ResumeChatBuilder({
   return (
     <div className="flex gap-4 h-[calc(100vh-220px)] min-h-[600px]">
       {/* ── LEFT: Chat panel ── */}
-      <div className="w-[400px] shrink-0 flex flex-col bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
+      <div className={`shrink-0 flex flex-col bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden transition-all duration-300 ${chatOpen ? "w-[400px]" : "w-0 border-0"}`}>
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white min-w-[400px]">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center">
               <Sparkles size={14} className="text-blue-600" />
@@ -111,9 +141,16 @@ export function ResumeChatBuilder({
               <p className="text-[11px] text-slate-400">Ask to refine any part</p>
             </div>
           </div>
-          <button onClick={onReset} className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors">
-            <RefreshCw size={11} /> New
-          </button>
+          <div className="flex items-center gap-2">
+            {saveState === "saving" && <span className="flex items-center gap-1 text-[10px] text-slate-400"><Loader2 size={10} className="animate-spin" /> Saving…</span>}
+            {saveState === "saved" && <span className="flex items-center gap-1 text-[10px] text-emerald-500"><Cloud size={10} /> Saved</span>}
+            <button onClick={onReset} className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors">
+              <RefreshCw size={11} /> New
+            </button>
+            <button onClick={() => setChatOpen(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors" title="Collapse chat">
+              <PanelLeftClose size={14} />
+            </button>
+          </div>
         </div>
 
         {/* Score chips */}
@@ -158,15 +195,15 @@ export function ResumeChatBuilder({
 
         {/* Quick suggestions */}
         {suggestions.length > 0 && (
-          <div className="px-4 py-2 border-t border-slate-100 bg-white">
+          <div className="px-4 pt-2 pb-1 border-t border-slate-100 bg-white">
             <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Quick edits</p>
-            <div className="flex flex-col gap-1">
-              {suggestions.slice(0, 3).map((s, i) => (
+            <div className="overflow-y-auto max-h-[130px] flex flex-col gap-1 pr-0.5">
+              {suggestions.map((s, i) => (
                 <button
                   key={i}
                   onClick={() => sendMessage(s)}
                   disabled={loading}
-                  className="text-left text-xs text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-lg px-2.5 py-1.5 transition-colors disabled:opacity-50 line-clamp-2"
+                  className="text-left text-xs text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-lg px-2.5 py-1.5 transition-colors disabled:opacity-50 shrink-0"
                 >
                   {s}
                 </button>
@@ -201,7 +238,16 @@ export function ResumeChatBuilder({
       </div>
 
       {/* ── RIGHT: Live resume preview ── */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden bg-white border border-slate-200 rounded-2xl p-4">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden bg-white border border-slate-200 rounded-2xl p-4 relative">
+        {!chatOpen && (
+          <button
+            onClick={() => setChatOpen(true)}
+            className="absolute top-3 left-3 z-10 flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-blue-600 bg-white border border-slate-200 hover:border-blue-300 px-2.5 py-1.5 rounded-lg shadow-sm transition-all"
+            title="Open AI chat"
+          >
+            <PanelLeftOpen size={13} /> AI Chat
+          </button>
+        )}
         <ResumeEditor
           data={resumeData}
           matchScore={matchScore}
@@ -210,6 +256,7 @@ export function ResumeChatBuilder({
           suggestions={[]}
           jdKeywords={jdData?.keywords}
           hideSuggestionsPanel
+          onDataChange={setResumeData}
         />
       </div>
     </div>

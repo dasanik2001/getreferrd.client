@@ -48,7 +48,9 @@ If the user asks something that isn't a resume edit (e.g. a question), still ret
     });
 
     const raw = response.content[0].type === "text" ? response.content[0].text.trim() : "";
-    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim());
+    const jsonStr = raw.match(/\{[\s\S]*\}/)?.[0];
+    if (!jsonStr) throw new SyntaxError("No JSON in response");
+    const parsed = JSON.parse(jsonStr);
 
     return NextResponse.json({ reply: parsed.reply, resumeData: parsed.resumeData });
   } catch (err: any) {

@@ -70,7 +70,9 @@ export default function ResumesPage() {
         ) : (
           <div className="grid sm:grid-cols-2 gap-4">
             {filtered.map((r) => (
-              <ResumeCard key={r._id} id={r._id} jdExtracted={r.jdExtracted} matchScore={r.matchScore} keywordsMatched={r.keywordsMatched} keywordsMissing={r.keywordsMissing} status={r.status} createdAt={r.createdAt} />
+              <ResumeCard key={r._id} id={r._id} jdExtracted={r.jdExtracted} matchScore={r.matchScore} keywordsMatched={r.keywordsMatched} keywordsMissing={r.keywordsMissing} status={r.status} createdAt={r.createdAt}
+                onDelete={(id) => setResumes(prev => prev.filter(x => x._id !== id))}
+              />
             ))}
           </div>
         )}
