@@ -2,8 +2,9 @@ export function cn(...classes: (string | undefined | null | false)[]) {
   return classes.filter(Boolean).join(' ');
 }
 
+// ~6,000 weighted tokens per resume tailor (input + output×5)
 export function tokensToCredits(tokensRemaining: number): number {
-  return Math.floor(tokensRemaining / 3500);
+  return Math.floor(tokensRemaining / 6_000);
 }
 
 export function formatDate(date: string | Date): string {

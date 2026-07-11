@@ -97,9 +97,9 @@ export function ResumeChatBuilder({
   }
 
   return (
-    <div className="flex gap-0 h-[calc(100vh-160px)] min-h-[600px] bg-white border border-slate-200 rounded-2xl overflow-hidden">
+    <div className="flex gap-4 h-[calc(100vh-220px)] min-h-[600px]">
       {/* ── LEFT: Chat panel ── */}
-      <div className="w-[400px] shrink-0 flex flex-col border-r border-slate-200 bg-slate-50">
+      <div className="w-[400px] shrink-0 flex flex-col bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
           <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export function ResumeChatBuilder({
       </div>
 
       {/* ── RIGHT: Live resume preview ── */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden bg-white border border-slate-200 rounded-2xl p-4">
         <ResumeEditor
           data={resumeData}
           matchScore={matchScore}

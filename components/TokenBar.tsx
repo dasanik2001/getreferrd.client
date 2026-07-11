@@ -15,7 +15,7 @@ export function TokenBar({ totalAllocated, totalUsed, periodEnd, tier }: TokenBa
   const remaining = totalAllocated - totalUsed;
   const pct = Math.round((totalUsed / totalAllocated) * 100);
   const credits = tokensToCredits(remaining);
-  const isLow = remaining < 10000;
+  const isLow = remaining < 12_000; // < 2 resumes left
   const resetDate = new Date(periodEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" });
 
   return (
@@ -31,7 +31,13 @@ export function TokenBar({ totalAllocated, totalUsed, periodEnd, tier }: TokenBa
             <p className="text-sm font-semibold text-slate-800">
               {tier === "premium" ? "Unlimited" : `~${credits} resume${credits !== 1 ? "s" : ""} remaining`}
             </p>
-            <p className="text-xs text-slate-500">Resets {resetDate} · {tier.charAt(0).toUpperCase() + tier.slice(1)} plan</p>
+            <p className="text-xs text-slate-500">
+              {tier === "free"
+                ? "One-time free budget · Add your own key for unlimited"
+                : tier === "pro"
+                ? `Resets ${resetDate} · Pro`
+                : `Resets ${resetDate} · ${tier.charAt(0).toUpperCase() + tier.slice(1)}`}
+            </p>
           </div>
         </div>
         {tier === "free" && (
