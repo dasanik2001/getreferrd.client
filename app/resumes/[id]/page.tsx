@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
-import { ResumeEditor } from "@/components/ResumeEditor";
+import { ResumeChatBuilder } from "@/components/ResumeChatBuilder";
 import { formatDate } from "@/lib/utils";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import type { ResumeData } from "@/components/ResumeEditor";
@@ -17,13 +17,13 @@ const statusStyles: Record<string, string> = {
   offer: "bg-purple-50 text-purple-700",
 };
 
-function buildResumeData(resume: any, userName: string, userEmail: string): ResumeData {
+function buildResumeData(resume: any): ResumeData {
   const rd = resume.resumeData ?? {};
   return {
-    name: rd.name || userName || "Your Name",
+    name: rd.name || "",
     contact: {
       phone: rd.contact?.phone || "",
-      email: rd.contact?.email || userEmail || "",
+      email: rd.contact?.email || "",
       linkedin: rd.contact?.linkedin || "",
       github: rd.contact?.github || "",
       leetcode: rd.contact?.leetcode || "",
@@ -38,6 +38,7 @@ function buildResumeData(resume: any, userName: string, userEmail: string): Resu
 
 export default function ResumeDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params.id as string;
 
   const [resume, setResume] = useState<any>(null);
@@ -55,12 +56,13 @@ export default function ResumeDetailPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  async function saveStatus() {
+  async function saveStatus(next: string) {
+    setStatus(next);
     setSavingStatus(true);
     await fetch(`/api/resumes/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status: next }),
     });
     setSavingStatus(false);
     setStatusSaved(true);
@@ -91,23 +93,25 @@ export default function ResumeDetailPage() {
   }
 
   const jd = resume.jdExtracted as any ?? {};
-  const resumeData = buildResumeData(resume, "", "");
+  const resumeData = buildResumeData(resume);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar authenticated />
-      <div className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
-        <Link href="/resumes" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-6">
+
+      {/* Header */}
+      <div className="max-w-screen-2xl mx-auto w-full px-4 sm:px-6 pt-6 pb-4">
+        <Link href="/resumes" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4">
           <ArrowLeft size={14} /> Back to resumes
         </Link>
 
-        <div className="flex items-start justify-between gap-4 mb-6 flex-wrap">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold text-slate-900">{jd.job_title || "Resume"}</h1>
               {jd.company && <span className="text-slate-500 text-sm">@ {jd.company}</span>}
             </div>
-            <div className="flex items-center gap-3 mt-2 flex-wrap">
+            <div className="flex items-center gap-3 mt-1.5 flex-wrap">
               <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${statusStyles[resume.status] || statusStyles.draft}`}>
                 {resume.status.charAt(0).toUpperCase() + resume.status.slice(1)}
               </span>
@@ -117,25 +121,31 @@ export default function ResumeDetailPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <select value={status} onChange={e => setStatus(e.target.value)}
-              className="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-400 text-slate-700 bg-white">
-              {["draft", "applied", "interview", "rejected", "offer"].map((s) => (
+            <select
+              value={status}
+              onChange={e => saveStatus(e.target.value)}
+              className="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-400 text-slate-700 bg-white"
+            >
+              {["draft", "applied", "interview", "rejected", "offer"].map(s => (
                 <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
               ))}
             </select>
-            <button onClick={saveStatus} disabled={savingStatus}
-              className={`text-xs font-medium border rounded-lg px-3 py-2 transition-colors whitespace-nowrap disabled:opacity-60 ${statusSaved ? "border-emerald-300 text-emerald-700 bg-emerald-50" : "border-blue-200 text-blue-600 hover:bg-blue-50"}`}>
-              {savingStatus ? "Saving…" : statusSaved ? "Saved!" : "Save status"}
-            </button>
+            {savingStatus && <Loader2 size={14} className="animate-spin text-slate-400" />}
+            {statusSaved && <span className="text-xs text-emerald-600 font-medium">Saved!</span>}
           </div>
         </div>
+      </div>
 
-        <ResumeEditor
-          data={resumeData}
-          matchScore={resume.matchScore}
-          keywordsMatched={resume.keywordsMatched}
-          keywordsMissing={resume.keywordsMissing}
-          suggestions={resume.suggestions}
+      {/* Split chat + preview */}
+      <div className="flex-1 max-w-screen-2xl mx-auto w-full px-4 sm:px-6 pb-8">
+        <ResumeChatBuilder
+          initialResumeData={resumeData}
+          matchScore={resume.matchScore ?? 0}
+          keywordsMatched={resume.keywordsMatched ?? []}
+          keywordsMissing={resume.keywordsMissing ?? []}
+          suggestions={resume.suggestions ?? []}
+          jdData={jd}
+          onReset={() => router.push("/tailor")}
         />
       </div>
     </div>
