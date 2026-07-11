@@ -9,12 +9,9 @@ async function extractText(file: File): Promise<string> {
   const buffer = Buffer.from(await file.arrayBuffer());
 
   if (file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf") {
-    // pdf-parse is a CJS module; dynamic import gives the module object directly
-    const pdfParseModule = await import("pdf-parse");
-    const pdfParse: (buf: Buffer) => Promise<{ text: string }> =
-      (pdfParseModule as any).default ?? pdfParseModule;
-    const result = await pdfParse(buffer);
-    return result.text;
+    const { extractText } = await import("unpdf");
+    const { text } = await extractText(new Uint8Array(buffer));
+    return text.join("\n");
   }
 
   if (

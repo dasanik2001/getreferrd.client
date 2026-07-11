@@ -173,8 +173,21 @@ export default function ProfilePage() {
       const res = await fetch("/api/resume/parse-upload", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Import failed");
-      setProfile(prev => mapFromApi({ ...mapToApi(prev), ...data.profile }));
-      setImportMsg("Profile imported from resume! Review and save your changes.");
+
+      const merged = mapFromApi({ ...mapToApi(profile), ...data.profile });
+      setProfile(merged);
+
+      const saveRes = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mapToApi(merged)),
+      });
+      if (!saveRes.ok) throw new Error("Imported but failed to save — please save manually.");
+      const saveData = await saveRes.json();
+      if (saveData.profile) setProfile(mapFromApi(saveData.profile));
+
+      setImportMsg("Profile imported and saved!");
+      setTimeout(() => setImportMsg(""), 3000);
     } catch (err: any) {
       setImportMsg("Error: " + (err.message ?? "Import failed. Please try again."));
     } finally {
