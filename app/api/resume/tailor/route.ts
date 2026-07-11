@@ -8,12 +8,24 @@ import User from "@/models/User";
 import { FREE_TOKEN_BUDGET, weightedTokens } from "@/lib/token-budget";
 import { getAnthropicClient } from "@/lib/anthropic-client";
 
+function cleanJobUrl(raw: string): string {
+  try {
+    const u = new URL(raw.trim());
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return raw.trim();
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { jd_data, jd_url } = await req.json();
+    const cleanUrl = jd_url ? cleanJobUrl(jd_url) : "";
     await connectToDatabase();
     const userId = (session.user as any).id;
 
@@ -87,7 +99,10 @@ Return ONLY valid JSON (no markdown, no explanation):
     });
 
     const raw = message.content[0].type === "text" ? message.content[0].text.trim() : "";
-    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim());
+    const jsonStr = raw.match(/\{[\s\S]*\}/)?.[0];
+    if (!jsonStr) throw new SyntaxError("No JSON in response");
+    const parsed = JSON.parse(jsonStr);
+    if (!parsed.resume) throw new SyntaxError("Missing resume in response");
 
     const originalBullets = new Set<string>();
     for (const exp of profile.experiences ?? []) {
@@ -114,7 +129,7 @@ Return ONLY valid JSON (no markdown, no explanation):
 
     const savedResume = await Resume.create({
       userId,
-      jdUrl: jd_url ?? "",
+      jdUrl: cleanUrl,
       jdExtracted: jd_data,
       resumeData: parsed.resume,
       matchScore: parsed.match_score,

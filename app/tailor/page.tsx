@@ -83,15 +83,28 @@ export default function TailorPage() {
 
   const canPreview = url.trim() !== "" && manualJd.trim() !== "";
 
+  function cleanUrl(raw: string): string {
+    try {
+      const u = new URL(raw.trim());
+      u.search = "";
+      u.hash = "";
+      return u.toString();
+    } catch {
+      return raw.trim();
+    }
+  }
+
   async function handleScrape() {
     if (!canPreview) return;
+    const jobUrl = cleanUrl(url);
+    setUrl(jobUrl);
     setStep("generating");
     setLoadingMsg("Analysing job description...");
     try {
       const res = await fetch("/api/jd/scrape", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), text: manualJd }),
+        body: JSON.stringify({ url: jobUrl, text: manualJd }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to parse job description");

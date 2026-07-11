@@ -22,11 +22,23 @@ const platformClient: UnifiedClient = (() => {
   };
 })();
 
+function cleanJobUrl(raw: string): string {
+  try {
+    const u = new URL(raw.trim());
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return raw.trim();
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { url, text } = await req.json();
     const rawText = (text ?? "").trim();
-    const cacheKey = url ? url.trim() : rawText;
+    const cleanUrl = url ? cleanJobUrl(url) : "";
+    const cacheKey = cleanUrl || rawText;
 
     await connectToDatabase();
     const cacheHash = createHash("sha256").update(cacheKey).digest("hex");
@@ -72,7 +84,9 @@ ${truncated}`,
     });
 
     const raw = message.content[0].type === "text" ? message.content[0].text.trim() : "";
-    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim());
+    const jsonStr = raw.match(/\{[\s\S]*\}/)?.[0];
+    if (!jsonStr) throw new SyntaxError("No JSON in response");
+    const parsed = JSON.parse(jsonStr);
 
     if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 422 });
 
@@ -84,7 +98,7 @@ ${truncated}`,
       }
       await JdCache.findOneAndUpdate(
         { urlHash: cacheHash },
-        { urlHash: cacheHash, url: url ?? "", extracted: parsed },
+        { urlHash: cacheHash, url: cleanUrl || "", extracted: parsed },
         { upsert: true, new: true }
       );
     } catch { /* non-critical */ }
