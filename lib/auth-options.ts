@@ -34,6 +34,11 @@ export const authOptions: NextAuthOptions = {
         const valid = await bcrypt.compare(credentials.password, user.password);
         if (!valid) return null;
 
+        if (!user.emailVerified) {
+          // Signal to the sign-in page to redirect to verification
+          throw new Error("EMAIL_NOT_VERIFIED:" + user.email);
+        }
+
         return {
           id: user._id.toString(),
           name: user.name,
@@ -49,17 +54,38 @@ export const authOptions: NextAuthOptions = {
     async signIn({ user, account }) {
       if (account?.provider === "google") {
         await connectToDatabase();
-        const existing = await User.findOne({ email: user.email! });
-        if (!existing) {
+        let dbUser = await User.findOne({ email: user.email! });
+        if (!dbUser) {
           const now = new Date();
-          const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-          await User.create({
+          dbUser = await User.create({
             name: user.name ?? "User",
             email: user.email!,
             image: user.image ?? undefined,
-            tokenBudget: { totalAllocated: 250_000, totalUsed: 0, periodStart: now, periodEnd },
+            googleId: account.providerAccountId,
+            tokenBudget: { totalAllocated: 120_000, totalUsed: 0, periodStart: now, periodEnd: new Date(now.getFullYear(), now.getMonth() + 1, 1) },
           });
+        } else {
+          // Link Google account to existing email/password user on first Google sign-in
+          const updates: any = {};
+          if (!dbUser.googleId) updates.googleId = account.providerAccountId;
+          if (!dbUser.image && user.image) updates.image = user.image;
+          // Auto-verify email for Google users (Google already confirmed it)
+          if (!dbUser.emailVerified) {
+            updates.emailVerified = true;
+            updates.$unset = { verificationCode: 1, verificationExpiry: 1 };
+            if (!dbUser.tokenBudget?.totalAllocated) {
+              const now = new Date();
+              updates.tokenBudget = {
+                totalAllocated: 120_000,
+                totalUsed: 0,
+                periodStart: now,
+                periodEnd: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+              };
+            }
+          }
+          if (Object.keys(updates).length) await User.findByIdAndUpdate(dbUser._id, updates);
         }
+        user.id = dbUser._id.toString();
       }
       return true;
     },

@@ -11,6 +11,7 @@ export default function SignInForm() {
   const params = useSearchParams();
   const callbackUrl = params.get("callbackUrl") || "/dashboard";
   const registered = params.get("registered") === "1";
+  const verified = params.get("verified") === "1";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +24,17 @@ export default function SignInForm() {
     setError("");
     const res = await signIn("credentials", { email, password, redirect: false });
     if (res?.error) {
+      // Check if the failure is because email isn't verified yet
+      const check = await fetch("/api/auth/check-verified", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await check.json();
+      if (data.needsVerification) {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        return;
+      }
       setError("Invalid email or password.");
       setLoading(false);
     } else {
@@ -44,9 +56,9 @@ export default function SignInForm() {
         <h1 className="text-xl font-bold text-slate-900 mb-1">Welcome back</h1>
         <p className="text-sm text-slate-500 mb-6">Sign in to your account</p>
 
-        {registered && (
+        {(registered || verified) && (
           <div className="mb-4 px-3 py-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-700">
-            Account created! Sign in to continue.
+            {verified ? "Email verified! Sign in to continue." : "Account created! Sign in to continue."}
           </div>
         )}
 

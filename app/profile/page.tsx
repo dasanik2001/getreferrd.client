@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { Navbar } from "@/components/Navbar";
-import { User, Briefcase, GraduationCap, Code, Award, FolderOpen, Star, Settings, ChevronRight, Plus, Trash2, Loader2, CheckCircle } from "lucide-react";
+import { User, Briefcase, GraduationCap, Code, Award, FolderOpen, Star, Settings, ChevronRight, Plus, Trash2, Loader2, CheckCircle, Upload } from "lucide-react";
 
 type Section = "personal" | "summary" | "experience" | "education" | "skills" | "projects" | "certifications" | "preferences";
 
@@ -111,6 +111,9 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [skillInput, setSkillInput] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch("/api/profile")
@@ -158,6 +161,27 @@ export default function ProfilePage() {
     }
   }
 
+  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setImporting(true);
+    setImportMsg("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/resume/parse-upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Import failed");
+      setProfile(prev => mapFromApi({ ...mapToApi(prev), ...data.profile }));
+      setImportMsg("Profile imported from resume! Review and save your changes.");
+    } catch (err: any) {
+      setImportMsg("Error: " + (err.message ?? "Import failed. Please try again."));
+    } finally {
+      setImporting(false);
+    }
+  }
+
   function addSkill() {
     const s = skillInput.trim();
     if (s && !profile.skills.includes(s)) { set("skills", [...profile.skills, s]); setSkillInput(""); }
@@ -191,13 +215,33 @@ export default function ProfilePage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar authenticated />
       <div className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-slate-900">Edit Profile</h1>
-          <p className="text-slate-500 mt-1">{completedCount}/{sections.length} sections complete · A fuller profile = better resume tailoring</p>
-          <div className="mt-2 w-full max-w-xs h-1.5 bg-slate-200 rounded-full overflow-hidden">
-            <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${(completedCount / sections.length) * 100}%` }} />
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Edit Profile</h1>
+            <p className="text-slate-500 mt-1">{completedCount}/{sections.length} sections complete · A fuller profile = better resume tailoring</p>
+            <div className="mt-2 w-full max-w-xs h-1.5 bg-slate-200 rounded-full overflow-hidden">
+              <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${(completedCount / sections.length) * 100}%` }} />
+            </div>
+          </div>
+          <div>
+            <input ref={fileInputRef} type="file" accept=".pdf,.docx" className="hidden" onChange={handleImport} />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-60 shadow-sm"
+            >
+              {importing ? <Loader2 size={15} className="animate-spin text-blue-500" /> : <Upload size={15} className="text-blue-500" />}
+              {importing ? "Importing…" : "Import from Resume"}
+              <span className="text-xs font-normal text-slate-400">PDF / DOCX</span>
+            </button>
           </div>
         </div>
+
+        {importMsg && (
+          <div className={`mb-4 px-4 py-3 rounded-xl text-sm border ${importMsg.startsWith("Error") ? "bg-red-50 border-red-200 text-red-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+            {importMsg}
+          </div>
+        )}
 
         {error && <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-600">{error}</div>}
 

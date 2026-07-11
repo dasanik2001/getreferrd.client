@@ -10,6 +10,7 @@ const navLinks = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/tailor", label: "Tailor Resume" },
   { href: "/resumes", label: "My Resumes" },
+  { href: "/jobs", label: "Job Alerts" },
   { href: "/profile", label: "Profile" },
 ];
 

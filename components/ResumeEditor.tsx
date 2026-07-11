@@ -44,6 +44,7 @@ interface Props {
   keywordsMissing?: string[];
   suggestions?: string[];
   jdKeywords?: string[];
+  hideSuggestionsPanel?: boolean;
 }
 
 function Editable({
@@ -70,7 +71,7 @@ function Editable({
   );
 }
 
-export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissing, suggestions, jdKeywords }: Props) {
+export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissing, suggestions, jdKeywords, hideSuggestionsPanel }: Props) {
   const resumeRef = useRef<HTMLDivElement>(null);
   const [editHint, setEditHint] = useState(true);
   const [generatedBullets, setGeneratedBullets] = useState<Record<number, string>>({});
@@ -121,7 +122,7 @@ export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissin
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-4 py-3">
+      <div className="no-print flex items-center justify-between bg-white border border-slate-200 rounded-xl px-4 py-3">
         <div className="flex items-center gap-2">
           <Edit3 size={15} className="text-blue-500" />
           <span className="text-sm font-semibold text-slate-800">Live Resume Editor</span>
@@ -147,7 +148,7 @@ export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissin
 
       {/* Keywords row */}
       {(keywordsMatched?.length || keywordsMissing?.length) ? (
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="no-print flex flex-wrap gap-2 items-center">
           {keywordsMatched?.map((kw) => (
             <span key={kw} className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">✓ {kw}</span>
           ))}
@@ -158,12 +159,18 @@ export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissin
       ) : null}
 
       {/* AI highlight legend */}
-      <div className="flex items-center gap-2 text-[11px] text-slate-500">
+      <div className="no-print flex items-center gap-2 text-[11px] text-slate-500">
         <span className="inline-block w-3 h-3 rounded-sm bg-emerald-100 border border-emerald-300"></span>
         <span>Green = AI-rewritten bullet</span>
       </div>
 
       {/* Resume paper */}
+      <style>{`
+        @media print {
+          .ai-bullet { background-color: transparent !important; border-left: 2px solid transparent !important; }
+          .no-print { display: none !important; }
+        }
+      `}</style>
       <div className="bg-white border border-slate-200 rounded-xl overflow-auto shadow-sm">
         <div
           ref={resumeRef}
@@ -239,11 +246,12 @@ export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissin
                       return (
                         <li
                           key={j}
+                          className={isAi ? "ai-bullet" : ""}
                           style={{
                             marginBottom: "3px",
                             backgroundColor: isAi ? "rgba(16,185,129,0.08)" : "transparent",
                             borderLeft: isAi ? "2px solid #10b981" : "2px solid transparent",
-                            paddingLeft: isAi ? "4px" : "4px",
+                            paddingLeft: "4px",
                             borderRadius: "2px",
                           }}
                         >
@@ -293,6 +301,7 @@ export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissin
                       return (
                         <li
                           key={j}
+                          className={isAi ? "ai-bullet" : ""}
                           style={{
                             marginBottom: "2px",
                             backgroundColor: isAi ? "rgba(16,185,129,0.08)" : "transparent",
@@ -345,8 +354,8 @@ export function ResumeEditor({ data, matchScore, keywordsMatched, keywordsMissin
       </div>
 
       {/* Suggestions */}
-      {suggestions && suggestions.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+      {!hideSuggestionsPanel && suggestions && suggestions.length > 0 && (
+        <div className="no-print bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
           <p className="text-xs font-semibold text-amber-800">Suggestions — click &ldquo;Generate&rdquo; to create a ready-to-paste bullet point</p>
           {suggestions.map((s, i) => (
             <div key={i} className="bg-white border border-amber-100 rounded-lg p-3 space-y-2">

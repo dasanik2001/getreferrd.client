@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { TokenBar } from "@/components/TokenBar";
-import { ResumeEditor } from "@/components/ResumeEditor";
+import { ResumeChatBuilder } from "@/components/ResumeChatBuilder";
 import type { ResumeData } from "@/components/ResumeEditor";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -116,7 +116,7 @@ export default function TailorPage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar authenticated />
-      <div className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
+      <div className={`flex-1 w-full px-4 sm:px-6 py-8 ${step !== "result" ? "max-w-6xl mx-auto" : ""}`}>
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900">Tailor Your Resume</h1>
           <p className="text-slate-500 mt-1">Paste a job description — AI rewrites your resume in under 2 minutes. Then edit and download.</p>
@@ -144,35 +144,34 @@ export default function TailorPage() {
 
         {/* Budget exhausted banner */}
         {budgetExhausted && (
-          <div className="mb-6 flex items-center gap-4 bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
-            <div className="flex-1">
-              <p className="font-semibold text-amber-900 text-sm">You've used your free token budget (₹150 worth)</p>
-              <p className="text-xs text-amber-700 mt-0.5">Upgrade to Pro for 10× more tailoring capacity at ₹299/month.</p>
+          <div className="mb-6 bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
+            <p className="font-semibold text-amber-900 text-sm mb-1">Free resumes used up</p>
+            <p className="text-xs text-amber-700 mb-3">You've used your free token budget. Choose how to continue — it only takes a minute.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/settings#api-key" className="flex items-center gap-2 bg-white border border-amber-300 text-amber-900 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-amber-50 transition-colors">
+                🔑 Anthropic key <span className="text-xs font-normal text-amber-600">(free, unlimited)</span>
+              </Link>
+              <Link href="/settings#openai-key" className="flex items-center gap-2 bg-white border border-amber-300 text-amber-900 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-amber-50 transition-colors">
+                🔑 OpenAI key <span className="text-xs font-normal text-amber-600">(free, unlimited)</span>
+              </Link>
+              <Link href="/settings#flexy" className="flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors">
+                ⚡ Flexy pay-per-use <span className="text-xs font-normal opacity-80">(~₹5/tailor)</span>
+              </Link>
             </div>
-            <Link href="/upgrade" className="shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors">
-              Upgrade →
-            </Link>
           </div>
         )}
 
         {step === "result" && result && resumeData ? (
-          /* ── RESULT: full-width editor ── */
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-slate-800">Your tailored resume — edit anything, then download</h2>
-              <button onClick={handleReset} className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg">
-                <RefreshCw size={12} /> Try another JD
-              </button>
-            </div>
-            <ResumeEditor
-              data={resumeData}
-              matchScore={result.matchScore}
-              keywordsMatched={result.keywordsMatched}
-              keywordsMissing={result.keywordsMissing}
-              suggestions={result.suggestions}
-              jdKeywords={jdData?.keywords}
-            />
-          </div>
+          /* ── RESULT: split chat + live preview ── */
+          <ResumeChatBuilder
+            initialResumeData={resumeData}
+            matchScore={result.matchScore}
+            keywordsMatched={result.keywordsMatched}
+            keywordsMissing={result.keywordsMissing}
+            suggestions={result.suggestions}
+            jdData={jdData}
+            onReset={handleReset}
+          />
         ) : (
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
