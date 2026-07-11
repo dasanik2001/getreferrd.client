@@ -272,57 +272,61 @@ export default function Home() {
 
       {/* Pricing */}
       <section id="pricing" className="py-16 bg-slate-50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-slate-900 mb-3">Simple, transparent pricing</h2>
-            <p className="text-slate-500">Pay for what you use. Upgrade when you need more.</p>
+        <div className="max-w-2xl mx-auto px-4 sm:px-6">
+          <div className="text-center mb-10">
+            <h2 className="text-3xl font-bold text-slate-900 mb-3">Simple, honest pricing</h2>
+            <p className="text-slate-500">Start free. Use your own API key for unlimited, or pay a small monthly fee for extra tokens.</p>
           </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              { name: "Free", price: "₹0", period: "/month", credits: "12–15 resumes", features: ["50,000 tokens/month", "All core features", "PDF downloads", "Version history"], cta: "Get started free", popular: false },
-              { name: "Pro", price: "₹299", period: "/month", credits: "125–165 resumes", features: ["500,000 tokens/month", "Everything in Free", "Priority processing", "Email support"], cta: "Start Pro", popular: true },
-              { name: "Premium", price: "₹599", period: "/month", credits: "Unlimited", features: ["Unlimited tokens", "Everything in Pro", "Priority support", "Early access to features"], cta: "Go Premium", popular: false },
-            ].map((plan) => (
-              <div
-                key={plan.name}
-                className={`rounded-2xl border p-6 relative ${
-                  plan.popular
-                    ? "border-blue-600 bg-blue-600 text-white shadow-xl shadow-blue-200"
-                    : "border-slate-200 bg-white"
-                }`}
-              >
-                {plan.popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <span className="bg-blue-500 text-white text-xs font-bold px-3 py-1 rounded-full">Most popular</span>
-                  </div>
-                )}
-                <h3 className={`font-bold text-lg mb-1 ${plan.popular ? "text-white" : "text-slate-900"}`}>{plan.name}</h3>
-                <div className="flex items-baseline gap-1 mb-1">
-                  <span className={`text-3xl font-extrabold ${plan.popular ? "text-white" : "text-slate-900"}`}>{plan.price}</span>
-                  <span className={`text-sm ${plan.popular ? "text-blue-200" : "text-slate-400"}`}>{plan.period}</span>
-                </div>
-                <p className={`text-xs mb-5 ${plan.popular ? "text-blue-200" : "text-slate-500"}`}>{plan.credits}</p>
-                <ul className="space-y-2 mb-6">
-                  {plan.features.map((f) => (
-                    <li key={f} className={`flex items-center gap-2 text-sm ${plan.popular ? "text-blue-100" : "text-slate-600"}`}>
-                      <CheckCircle size={14} className={plan.popular ? "text-blue-200" : "text-emerald-500"} />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  href="/sign-up"
-                  className={`block text-center py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                    plan.popular
-                      ? "bg-white text-blue-600 hover:bg-blue-50"
-                      : "bg-blue-600 text-white hover:bg-blue-700"
-                  }`}
-                >
-                  {plan.cta}
-                </Link>
+
+          <div className="grid sm:grid-cols-2 gap-5 mb-8">
+            {/* Free */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Free</p>
+              <div className="flex items-baseline gap-1 mb-1">
+                <span className="text-3xl font-extrabold text-slate-900">₹0</span>
               </div>
-            ))}
+              <p className="text-xs text-slate-500 mb-5">First 10+ resumes on us</p>
+              <ul className="space-y-2 mb-6 flex-1">
+                {["All core features", "AI tailoring + ATS match score", "PDF download", "Resume version history"].map(f => (
+                  <li key={f} className="flex items-center gap-2 text-sm text-slate-600">
+                    <CheckCircle size={13} className="text-emerald-500 shrink-0" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/sign-up" className="block text-center py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">
+                Get started free
+              </Link>
+            </div>
+
+            {/* Pro token top-up */}
+            <div className="rounded-2xl border-2 border-blue-500 bg-blue-600 p-6 flex flex-col relative shadow-xl shadow-blue-200 text-white">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                <span className="bg-blue-500 text-white text-xs font-bold px-3 py-1 rounded-full">Extra tokens</span>
+              </div>
+              <p className="text-xs font-semibold text-blue-200 uppercase tracking-wide mb-2">Pro top-up</p>
+              <div className="flex items-baseline gap-1 mb-1">
+                <span className="text-3xl font-extrabold text-white">₹299</span>
+                <span className="text-sm text-blue-200">/month</span>
+              </div>
+              <p className="text-xs text-blue-200 mb-5">+500,000 tokens (~80–100 more tailors)</p>
+              <ul className="space-y-2 mb-6 flex-1">
+                {["Everything in Free", "500,000 extra tokens/month", "Priority processing", "Email support"].map(f => (
+                  <li key={f} className="flex items-center gap-2 text-sm text-blue-100">
+                    <CheckCircle size={13} className="text-blue-300 shrink-0" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/sign-up" className="block text-center py-2.5 rounded-xl text-sm font-semibold bg-white text-blue-600 hover:bg-blue-50 transition-colors">
+                Start Pro
+              </Link>
+            </div>
           </div>
+
+          <p className="text-center text-xs text-slate-400">
+            Want unlimited at cost?{" "}
+            <Link href="/sign-up" className="text-blue-600 underline">Add your own Anthropic or OpenAI API key</Link>{" "}
+            — no platform fee.
+          </p>
         </div>
       </section>
 
