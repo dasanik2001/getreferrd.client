@@ -52,7 +52,7 @@ export default function SignUpPage() {
 
   async function handleGoogle() {
     setLoading(true);
-    await signIn("google", { callbackUrl: "/onboarding" });
+    await signIn("google", { callbackUrl: "/dashboard" });
   }
 
   function handleCodeChange(i: number, val: string) {
@@ -107,7 +107,7 @@ export default function SignUpPage() {
     });
 
     if (signInRes?.ok) {
-      router.push("/onboarding");
+      router.push("/dashboard");
     } else {
       // Password cleared from state after page load — fall back to sign-in
       router.push("/sign-in?verified=1");

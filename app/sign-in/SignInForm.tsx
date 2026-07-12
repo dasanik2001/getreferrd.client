@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
+
+type View = "signin" | "forgot" | "otp" | "newpass";
 
 export default function SignInForm() {
   const router = useRouter();
@@ -13,10 +15,29 @@ export default function SignInForm() {
   const registered = params.get("registered") === "1";
   const verified = params.get("verified") === "1";
 
+  // Sign-in state
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Forgot-password flow
+  const [view, setView] = useState<View>("signin");
+  const [fpEmail, setFpEmail] = useState("");
+  const [fpLoading, setFpLoading] = useState(false);
+  const [fpError, setFpError] = useState("");
+  const [fpMsg, setFpMsg] = useState("");
+
+  // OTP state
+  const [code, setCode] = useState(["", "", "", "", "", ""]);
+  const [otpError, setOtpError] = useState("");
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // New password state
+  const [newPass, setNewPass] = useState("");
+  const [newPass2, setNewPass2] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +45,6 @@ export default function SignInForm() {
     setError("");
     const res = await signIn("credentials", { email, password, redirect: false });
     if (res?.error) {
-      // Check if the failure is because email isn't verified yet
       const check = await fetch("/api/auth/check-verified", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -47,6 +67,200 @@ export default function SignInForm() {
     await signIn("google", { callbackUrl });
   }
 
+  async function handleForgotSend(e: React.FormEvent) {
+    e.preventDefault();
+    setFpLoading(true);
+    setFpError("");
+    const res = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: fpEmail }),
+    });
+    setFpLoading(false);
+    if (!res.ok) {
+      const d = await res.json();
+      setFpError(d.error || "Failed to send code");
+      return;
+    }
+    setFpMsg(`A 6-digit code was sent to ${fpEmail}`);
+    setCode(["", "", "", "", "", ""]);
+    setOtpError("");
+    setView("otp");
+  }
+
+  function handleCodeChange(i: number, val: string) {
+    if (!/^\d*$/.test(val)) return;
+    const next = [...code];
+    next[i] = val.slice(-1);
+    setCode(next);
+    if (val && i < 5) inputRefs.current[i + 1]?.focus();
+  }
+
+  function handleCodeKeyDown(i: number, e: React.KeyboardEvent) {
+    if (e.key === "Backspace" && !code[i] && i > 0) inputRefs.current[i - 1]?.focus();
+  }
+
+  function handleCodePaste(e: React.ClipboardEvent) {
+    const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6).split("");
+    if (!digits.length) return;
+    e.preventDefault();
+    const next = [...code];
+    digits.forEach((d, idx) => { if (idx < 6) next[idx] = d; });
+    setCode(next);
+    inputRefs.current[Math.min(digits.length, 5)]?.focus();
+  }
+
+  function handleOtpNext(e: React.FormEvent) {
+    e.preventDefault();
+    if (code.join("").length < 6) { setOtpError("Enter all 6 digits."); return; }
+    setOtpError("");
+    setNewPass("");
+    setNewPass2("");
+    setResetError("");
+    setView("newpass");
+  }
+
+  async function handleReset(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPass.length < 8) { setResetError("Password must be at least 8 characters."); return; }
+    if (newPass !== newPass2) { setResetError("Passwords do not match."); return; }
+    setResetLoading(true);
+    setResetError("");
+    const res = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: fpEmail, code: code.join(""), password: newPass }),
+    });
+    const data = await res.json();
+    setResetLoading(false);
+    if (!res.ok) { setResetError(data.error || "Reset failed"); return; }
+    // Success — go back to sign in
+    setView("signin");
+    setEmail(fpEmail);
+    setPassword("");
+    setError("");
+  }
+
+  // ── Forgot password: email step ──────────────────────────────────────────
+  if (view === "forgot") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 px-4">
+        <Link href="/" className="font-bold text-xl text-slate-900 mb-8">
+          Get<span className="text-blue-600">Referrd</span>
+        </Link>
+        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900 mb-1">Reset password</h1>
+          <p className="text-sm text-slate-500 mb-6">We'll email you a 6-digit code.</p>
+
+          {fpError && (
+            <div className="mb-4 px-3 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">{fpError}</div>
+          )}
+
+          <form onSubmit={handleForgotSend} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+              <input type="email" value={fpEmail} onChange={e => setFpEmail(e.target.value)} placeholder="you@example.com" required
+                className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all" />
+            </div>
+            <button type="submit" disabled={fpLoading}
+              className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors disabled:opacity-60">
+              {fpLoading && <Loader2 size={14} className="animate-spin" />} Send code
+            </button>
+          </form>
+
+          <button onClick={() => { setView("signin"); setFpError(""); }} className="w-full text-center text-xs text-slate-500 hover:text-slate-700 mt-4">
+            ← Back to sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── OTP verification step ────────────────────────────────────────────────
+  if (view === "otp") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 px-4">
+        <Link href="/" className="font-bold text-xl text-slate-900 mb-8">
+          Get<span className="text-blue-600">Referrd</span>
+        </Link>
+        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900 mb-1">Enter code</h1>
+          <p className="text-sm text-slate-500 mb-6">{fpMsg}</p>
+
+          {otpError && (
+            <div className="mb-4 px-3 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">{otpError}</div>
+          )}
+
+          <form onSubmit={handleOtpNext} className="space-y-5">
+            <div className="flex gap-2 justify-between">
+              {code.map((digit, i) => (
+                <input
+                  key={i}
+                  ref={el => { inputRefs.current[i] = el; }}
+                  type="text" inputMode="numeric" maxLength={1} value={digit}
+                  onChange={e => handleCodeChange(i, e.target.value)}
+                  onKeyDown={e => handleCodeKeyDown(i, e)}
+                  onPaste={handleCodePaste}
+                  className="w-11 h-12 text-center text-lg font-bold border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
+                />
+              ))}
+            </div>
+            <button type="submit"
+              className="w-full bg-blue-600 text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors">
+              Continue
+            </button>
+          </form>
+
+          <div className="flex justify-between mt-4">
+            <button onClick={() => setView("forgot")} className="text-xs text-slate-500 hover:text-slate-700">← Change email</button>
+            <button onClick={handleForgotSend as any} disabled={fpLoading} className="text-xs text-blue-600 hover:text-blue-700 disabled:opacity-50">Resend code</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── New password step ────────────────────────────────────────────────────
+  if (view === "newpass") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 px-4">
+        <Link href="/" className="font-bold text-xl text-slate-900 mb-8">
+          Get<span className="text-blue-600">Referrd</span>
+        </Link>
+        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900 mb-1">New password</h1>
+          <p className="text-sm text-slate-500 mb-6">Choose a new password for your account.</p>
+
+          {resetError && (
+            <div className="mb-4 px-3 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">{resetError}</div>
+          )}
+
+          <form onSubmit={handleReset} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">New password <span className="font-normal text-slate-400">(min 8 chars)</span></label>
+              <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="••••••••" required
+                className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm password</label>
+              <input type="password" value={newPass2} onChange={e => setNewPass2(e.target.value)} placeholder="••••••••" required
+                className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all" />
+            </div>
+            <button type="submit" disabled={resetLoading}
+              className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors disabled:opacity-60">
+              {resetLoading && <Loader2 size={14} className="animate-spin" />} Reset password
+            </button>
+          </form>
+
+          <button onClick={() => setView("otp")} className="w-full text-center text-xs text-slate-500 hover:text-slate-700 mt-4">
+            ← Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Main sign-in view ────────────────────────────────────────────────────
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 px-4">
       <Link href="/" className="font-bold text-xl text-slate-900 mb-8">
@@ -73,7 +287,13 @@ export default function SignInForm() {
               className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700">Password</label>
+              <button type="button" onClick={() => { setFpEmail(email); setFpError(""); setFpMsg(""); setView("forgot"); }}
+                className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+                Forgot password?
+              </button>
+            </div>
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required
               className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all" />
           </div>
