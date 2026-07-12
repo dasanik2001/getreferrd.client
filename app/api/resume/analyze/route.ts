@@ -55,7 +55,6 @@ function profileToResumeData(profile: any, userEmail?: string | null) {
       bullets: p.description ? p.description.split("\n").filter((l: string) => l.trim()) : [],
     })),
     skills: profile.skills?.length ? { "Technical Skills": profile.skills.join(", ") } : {},
-    achievements: [],
   };
 }
 

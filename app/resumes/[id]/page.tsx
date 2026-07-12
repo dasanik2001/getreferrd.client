@@ -19,7 +19,7 @@ const statusStyles: Record<string, string> = {
 
 function buildResumeData(resume: any): ResumeData {
   const rd = resume.resumeData ?? {};
-  return {
+  const data: ResumeData = {
     name: rd.name || "",
     contact: {
       phone: rd.contact?.phone || "",
@@ -32,8 +32,12 @@ function buildResumeData(resume: any): ResumeData {
     education: rd.education ?? [],
     projects: rd.projects ?? [],
     skills: rd.skills ?? {},
-    achievements: rd.achievements ?? [],
   };
+  // Only include optional sections if they exist in saved data (absent = user deleted them)
+  if ("achievements" in rd) data.achievements = rd.achievements ?? [];
+  if ("publications" in rd) data.publications = rd.publications ?? [];
+  if ("customSections" in rd) data.customSections = rd.customSections ?? [];
+  return data;
 }
 
 export default function ResumeDetailPage() {
